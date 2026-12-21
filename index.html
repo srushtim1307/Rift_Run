@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rift Run — Endless Run</title>
+<style>
+:root{color-scheme:dark;--ink:#eaf3ff;--muted:#a0b0cc;--cyan:#65f9ed;--green:#84ff9a;--violet:#cf94ff;--edge:#293c55}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 55% 0,#202044 0%,#0c1123 50%,#070a14 90%);color:var(--ink);font:15px system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:18px 20px}header,.bay,.controls,.legend,.levels,.header-actions{display:flex;align-items:center;gap:12px}header,.bay,.controls{justify-content:space-between}
+.mono,button,.legend,.levels,.stat small,figcaption{font-family:Consolas,monospace}.eyebrow{color:var(--cyan);font:700 11px Consolas,monospace;letter-spacing:.24em}h1{margin:4px 0 12px;font-style:italic;font-weight:950;font-size:clamp(31px,6vw,65px);letter-spacing:-.07em;line-height:1}h1 em{color:var(--cyan)}h2{margin:0;font-size:16px}.levels{margin:0 0 12px;gap:6px}.levels button{flex:1;border:1px solid var(--edge);padding:9px;color:var(--muted);font-size:12px;text-align:left}.levels .current{border-color:var(--cyan);color:var(--cyan);background:#123139}.levels .cleared{color:var(--green)}
+button{cursor:pointer;color:var(--ink);background:#151f36;border:1px solid #405779;border-radius:5px;padding:10px 13px;font-weight:700;touch-action:manipulation}button:hover,button:active{background:#253654}button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}.primary{background:var(--cyan);border-color:var(--cyan);color:#071a1e}.primary:hover,.primary:active{background:#b4fff8}
+.bay{padding:12px;background:#10182a;border:1px solid var(--edge);border-radius:7px 7px 0 0;flex-wrap:wrap}.objective{flex:1;min-width:180px}.objective h2{color:var(--violet)}.objective h2.escaping{color:var(--green)}.stat{min-width:70px}.stat small{display:block;font-size:10px;color:var(--muted);letter-spacing:.09em}.stat strong{font:700 19px Consolas,monospace}.hp{color:#ff759c;letter-spacing:2px}.energy{color:var(--cyan)}meter{display:block;height:5px;width:100%;max-width:90px;accent-color:var(--cyan)}meter::-webkit-meter-optimum-value{background:var(--cyan)}.urgent{color:#ff8396}
+figure{margin:0}.arena{position:relative;border:1px solid var(--edge);border-top:0;background:#080f1b}canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#080e1cc4;padding:8px}.overlay[hidden]{display:none}.card{max-width:410px;padding:clamp(10px,3vw,26px);border:1px solid #48667a;background:#101a2e;box-shadow:0 0 45px #42fff32c;text-align:center}.card h2{font-size:clamp(20px,4vw,36px);letter-spacing:-.04em;margin:5px 0}.card p{color:var(--muted);margin:6px 0 12px;font-size:clamp(12px,2vw,15px)}
+figcaption{min-height:39px;padding:10px 12px;border:1px solid var(--edge);border-top:0;background:#10182a;font-size:12px;color:var(--cyan)}.controls{padding:12px 0;flex-wrap:wrap}.help{margin:0;color:var(--muted);font-size:13px}.legend{flex-wrap:wrap;border-top:1px solid var(--edge);padding-top:12px;font-size:12px;color:var(--muted)}.legend b{margin-right:4px}.pad{display:none;grid-template-columns:repeat(3,46px);gap:4px}.pad button{height:44px;padding:0;touch-action:none;user-select:none}.pulse{min-height:44px}
+@media(pointer:coarse),(max-width:620px){.pad{display:grid}.help{order:3;width:100%}main{padding:14px 8px}.levels button{font-size:10px;padding:6px}.bay{gap:8px}.objective{flex-basis:100%}.card .eyebrow{display:none}}
+@media(max-width:370px){.header-actions{gap:4px}.header-actions button{padding:8px 5px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="eyebrow">ENDLESS RUN · 1,000+ LEVELS</div><h1>RIFT <em>RUN</em></h1></div><div class="header-actions"><button id="sound" aria-pressed="false">Sound off</button><button id="restart">Restart</button></div></header>
+<nav class="levels" aria-label="Missions"></nav>
+<section class="bay" aria-label="Mission status">
+<div class="objective"><div class="eyebrow">OBJECTIVE</div><h2 id="objective">Steal the purple crystal</h2></div>
+<div class="stat"><small>LOCKDOWN</small><strong id="timer">01:30</strong></div>
+<div class="stat"><small>HEALTH</small><strong class="hp" id="health">♥♥♥♥♥</strong></div>
+<div class="stat"><small>GLITCH ENERGY</small><strong class="energy" id="energy">100%</strong><meter id="meter" value="100" max="100" aria-label="Glitch energy"></meter></div>
+</section>
+<figure>
+<div class="arena">
+<canvas id="game" width="864" height="528" aria-label="Top-down heist map. Tap to move, or use the keyboard and controls below.">Rift Run requires a browser with Canvas support.</canvas>
+<div id="overlay" class="overlay"><section class="card"><div id="cardLabel" class="eyebrow"></div><h2 id="cardTitle"></h2><p id="cardText"></p><button id="action" class="primary"></button></section></div>
+</div>
+<figcaption id="feedback" role="status"></figcaption>
+</figure>
+<div class="controls">
+<div class="pad" aria-label="Touch movement"><span></span><button data-move="ArrowUp" aria-label="Move up">▲</button><span></span><button data-move="ArrowLeft" aria-label="Move left">◀</button><button data-move="ArrowDown" aria-label="Move down">▼</button><button data-move="ArrowRight" aria-label="Move right">▶</button></div>
+<p class="help"><b>Move</b> WASD / arrows / tap map &nbsp; <b>Glitch</b> Space / E &nbsp; <b>Restart</b> R</p>
+<button id="pulse" class="pulse primary">ϟ Glitch · 15%</button>
+</div>
+<div class="legend"><span><b style="color:#65f9ed">▲</b> You</span><span><b style="color:#cf94ff">◆</b> Crystal</span><span><b style="color:#84ff9a">▣</b> Exit</span><span><b style="color:#ff759c">⬡</b> Drone / laser</span><span><b style="color:#45c3f4">▧</b> Glitchable wall</span></div>
+</main>
+<script>
+'use strict';
+const SIZE = 48;
+const RANGE = 114;
+const COST = 15;
+const PLAYER_RADIUS = 12;
+const SPEED = 200;
+const DURATIONS = { wall: 12, laser: 10, drone: 11 };
+const missions = [
+  { name:'Loading Dock', limit:90, health:5, speed:47,
+    brief:'Follow the floor arrows to the crystal and exit. Try Glitch when a drone or blue wall is close.',
+    map:[
+      '##################',
+      '#................#',
+      '#.S....#......C..#',
+      '#......#.........#',
+      '#......W.........#',
+      '#......#.........#',
+      '#......#####.....#',
+      '#................#',
+      '#.............X..#',
+      '#................#',
+      '##################'
+    ],
+    patrols:[[[10,4],[13,4],[13,5],[10,5]]],
+    guide:[[2,2],[5,2],[5,1],[14,1],[14,2],[14,8]]
+  },
+  { name:'Laser Lab', limit:75, health:5, speed:75,
+    brief:'Pulse near the red laser gate to turn it into a safe bridge.',
+    map:[
+      '##################',
+      '#......#.........#',
+      '#.S....#......C..#',
+      '#......#.........#',
+      '#......L.........#',
+      '#......#.........#',
+      '#......#####W#####',
+      '#................#',
+      '#..X.............#',
+      '#................#',
+      '##################'
+    ],
+    patrols:[[[4,4],[6,4],[6,8],[4,8]],[[10,3],[15,3],[15,5],[10,5]]]
+  },
+  { name:'Core Vault', limit:65, health:4, speed:105,
+    brief:'Open the blue wall to reach the crystal, then disable a laser gate to get out.',
+    map:[
+      '##################',
+      '#......#.........#',
+      '#.S....#....#.C..#',
+      '#......#....#....#',
+      '#......W....#....#',
+      '#......#.........#',
+      '########L######L##',
+      '#................#',
+      '#..X.............#',
+      '#................#',
+      '##################'
+    ],
+    patrols:[[[3,3],[6,3],[6,5],[3,5]],[[9,2],[11,2],[11,5],[9,5]],[[13,7],[6,7],[6,9],[13,9]]]
+  }
+];
+function missionAt(index) {
+  if(index < missions.length) return missions[index];
+
+  const sector = index - missions.length;
+  // Each low bit controls a separate floor tile, making 1,024 consecutive layouts distinct.
+  const layout = (sector * 73 + 371) % 1024;
+  const map = Array.from({length:11},(_,y)=>Array.from({length:18},(_,x)=>
+    x===0 || x===17 || y===0 || y===10 || x===8 && y<6 || y===6 ? '#' : '.'));
+  const obstacles = [[2,3],[4,3],[6,3],[10,3],[12,3],[14,3],[4,8],[7,8],[10,8],[13,8]];
+  obstacles.forEach(([x,y],bit)=>{
+    if(layout & (1<<bit)) map[y][x] = '#';
+  });
+
+  const gateRow = 1 + (sector % 5);
+  const gateColumn = 10 + Math.floor(sector / 5) % 6;
+  map[gateRow][8] = sector % 3 === 1 ? 'L' : 'W';
+  map[6][gateColumn] = sector % 3 === 1 ? 'W' : 'L';
+  map[2][2] = 'S';
+  map[2][15] = 'C';
+  map[8][2] = 'X';
+
+  const patrols = [
+    [[3,4],[7,4],[7,5],[3,5]],
+    [[10,4],[15,4],[15,5],[10,5]]
+  ];
+  if(sector>=6) patrols.push([[5,7],[14,7],[14,9],[5,9]]);
+
+  return {
+    name: 'Sector '+(index+1),
+    limit: Math.max(52,66-Math.floor(sector/4)),
+    health: 4,
+    speed: Math.min(135,100+Math.floor(sector/2)),
+    brief: 'Glitch the gates, steal the crystal, then extract to reach the next sector.',
+    map:map.map(row=>row.join('')),
+    patrols
+  };
+}
+const byId = id => document.getElementById(id);
+const ui = Object.fromEntries(['sound','restart','objective','timer','health','energy','meter','game','overlay','cardLabel','cardTitle','cardText','action','feedback','pulse'].map(id => [id,byId(id)]));
+const ctx = ui.game.getContext('2d');
+const center = (x,y) => ({x:(x+.5)*SIZE,y:(y+.5)*SIZE});
+const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+const cell = p => [Math.floor(p.x/SIZE),Math.floor(p.y/SIZE)];
+const movement = {ArrowRight:[1,0],d:[1,0],ArrowLeft:[-1,0],a:[-1,0],ArrowDown:[0,1],s:[0,1],ArrowUp:[0,-1],w:[0,-1]};
+const keys = new Set(), pointers = new Map();
+const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+let mission, number, player, crystal, exit, tiles, objects, drones, time, energy, health, hasCrystal, state, clock, invincible, nextAction;
+let route, destination, repath, pulseEffects, particles, facing, noticeEnd, advanceAt, audio, sound = false;
+
+function say(message, seconds = 3) {
+  ui.feedback.textContent = message;
+  noticeEnd = clock + seconds;
+}
+function panel(label,title,copy,button,action) {
+  ui.cardLabel.textContent = label;
+  ui.cardTitle.textContent = title;
+  ui.cardText.textContent = copy;
+  ui.action.textContent = button;
+  nextAction = action;
+  ui.overlay.hidden = false;
+  ui.action.focus({preventScroll:true});
+}
+const CHECKPOINT = "glitch-heist-v2-mission";
+function savedMission() {
+  const match = window.location?.hash.match(/^#mission-([1-9]\d*)$/);
+  if(match && Number.isSafeInteger(Number(match[1]))) return Number(match[1])-1;
+  try {
+    const index = Number(window.localStorage.getItem(CHECKPOINT));
+    return Number.isSafeInteger(index) && index >= 0 && index < Number.MAX_SAFE_INTEGER ? index : 0;
+  } catch {
+    return 0;
+  }
+}
+function saveMission(index) {
+  try {
+    window.history.replaceState(null,"","#mission-"+(index+1));
+  } catch {
+    // Local previews may restrict history changes.
+  }
+  try {
+    window.localStorage.setItem(CHECKPOINT,String(index));
+  } catch {
+    // Retry and progression still work in memory when storage is unavailable.
+  }
+}
+function load(index, start = false) {
+  saveMission(index);
+  advanceAt = 0;
+  number = index;
+  mission = missionAt(index);
+  time = mission.limit; health = mission.health; energy = 100;
+  clock = invincible = repath = facing = 0;
+  state = start ? 'playing' : 'ready';
+  hasCrystal = false;
+  objects = []; particles = []; pulseEffects = []; route = [];
+  destination = null; keys.clear(); pointers.clear();
+  tiles = mission.map.map((line,y) => [...line].map((ch,x) => {
+    const p = center(x,y);
+    if(ch === 'S') player = p;
+    if(ch === 'C') crystal = p;
+    if(ch === 'X') exit = p;
+    if(ch === 'W' || ch === 'L') {
+      const object = {...p,kind:ch === 'W' ? 'wall' : 'laser',until:0};
+      objects.push(object);
+      return object;
+    }
+    return ch;
+  }));
+  drones = mission.patrols.map(points => {
+    const path = points.map(([x,y])=>center(x,y));
+    return {...path[0],path,step:1,kind:'drone',until:0};
+  });
+  const firstTab = Math.max(0,index-2);
+  const tabs = Array.from({length:3},(_,offset)=>firstTab+offset);
+  document.querySelector('.levels').replaceChildren(...tabs.map(i => {
+    const level = missionAt(i);
+    const label = document.createElement('button');
+    label.type = 'button';
+    label.addEventListener('click',()=>load(i));
+    label.textContent = String(i+1).padStart(2,'0')+' / '+level.name;
+    label.className = i === index ? 'current' : i < index ? 'cleared' : '';
+    if(i === index) label.setAttribute('aria-current','step');
+    return label;
+  }));
+  ui.overlay.hidden = start;
+  if(start) ui.action.blur();
+  say(mission.brief,7);
+  if(!start) panel('MISSION '+String(index+1).padStart(2,'0'),mission.name,'Steal the purple crystal, then reach the green exit. '+mission.brief,'Start mission',()=>load(index,true));
+  hud();
+}
+function hud() {
+  const seconds = Math.max(0,Math.ceil(time));
+  ui.timer.textContent = String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+  ui.timer.classList.toggle('urgent',seconds<=15);
+  ui.health.textContent = '♥'.repeat(health)+'♡'.repeat(mission.health-health);
+  ui.health.setAttribute('aria-label',health+' of '+mission.health+' health');
+  ui.energy.textContent = Math.floor(energy)+'%';
+  ui.meter.value = energy;
+  ui.objective.textContent = hasCrystal ? 'Reach the green exit' : 'Steal the purple crystal';
+  ui.objective.classList.toggle('escaping',hasCrystal);
+}
+function tone(notes) {
+  if(!sound || !audio || audio.state !== 'running') return;
+  notes.forEach((pitch,i)=>{
+    const start = audio.currentTime + i*.075;
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    osc.type = 'triangle'; osc.frequency.value = pitch;
+    gain.gain.setValueAtTime(.09,start);
+    gain.gain.exponentialRampToValueAtTime(.001,start+.19);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(start); osc.stop(start+.20);
+  });
+}
+function burst(p,color,count=15) {
+  for(let i=0;i<count;i++){
+    const angle = Math.random()*Math.PI*2, speed = 30+Math.random()*130;
+    particles.push({x:p.x,y:p.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,color,born:clock});
+  }
+}
+function active(object) { return object.until > clock; }
+function rectDistance(p,o) {
+  return Math.hypot(Math.max(0,Math.abs(p.x-o.x)-SIZE/2), Math.max(0,Math.abs(p.y-o.y)-SIZE/2));
+}
+function glitch() {
+  if(state !== 'playing') return;
+  const nearby = [...objects,...drones].filter(o=>!active(o) && (o.kind==='drone' ? distance(player,o) : rectDistance(player,o))<=RANGE);
+  if(!nearby.length){say('Move closer to an active drone, laser or blue wall.');return;}
+  if(energy<COST){say('Glitch energy is recharging.');return;}
+  energy -= COST;
+  pulseEffects.push({...player,born:clock});
+  for(const object of nearby) {
+    object.until = clock + DURATIONS[object.kind];
+    burst(object,'#65f9ed',20);
+  }
+  const labels = {wall:'Shortcut opened · 12s',laser:'Safe bridge online · 10s',drone:'Drone pacified · 11s'};
+  say([...new Set(nearby.map(o=>labels[o.kind]))].join('  /  '),4);
+  tone([185,330,660]);
+  repath = 0;
+}
+function solid(x,y) {
+  const tile = tiles[y]?.[x];
+  return !tile || tile === '#' || (tile.kind === 'wall' && !active(tile));
+}
+function fits(p) {
+  const [x,y] = cell(p);
+  for(let j=y-1;j<=y+1;j++) for(let i=x-1;i<=x+1;i++) {
+    if(solid(i,j) && rectDistance(p,center(i,j))<PLAYER_RADIUS) return false;
+  }
+  return true;
+}
+function move(dx,dy) {
+  const x = {x:player.x+dx,y:player.y};
+  if(fits(x)) player.x = x.x;
+  const y = {x:player.x,y:player.y+dy};
+  if(fits(y)) player.y = y.y;
+}
+function plan(goal) {
+  const [sx,sy] = cell(player), [gx,gy] = goal;
+  const key = (x,y)=>y*18+x;
+  const queue = [[sx,sy]];
+  const previous = new Map([[key(sx,sy),null]]);
+  for(let i=0;i<queue.length;i++){
+    const [x,y] = queue[i];
+    if(x===gx && y===gy){
+      const path = [];
+      let current = [x,y];
+      while(current){
+        path.push(center(...current));
+        current = previous.get(key(...current));
+      }
+      return path.reverse();
+    }
+    for(const [dx,dy] of dirs){
+      const nx=x+dx, ny=y+dy, tile=tiles[ny]?.[nx];
+      if(solid(nx,ny) || (tile.kind==='laser' && !active(tile)) || previous.has(key(nx,ny))) continue;
+      previous.set(key(nx,ny),[x,y]); queue.push([nx,ny]);
+    }
+  }
+  return [];
+}
+function chooseTarget(event) {
+  if(state!=='playing') return;
+  const rect=ui.game.getBoundingClientRect();
+  const goal=cell({x:(event.clientX-rect.left)*ui.game.width/rect.width,y:(event.clientY-rect.top)*ui.game.height/rect.height});
+  route=plan(goal);
+  destination=route.length ? goal : null;
+  repath=clock+.45;
+  if(!destination) say('Route blocked. Tap an open tile or glitch the nearby gate.');
+}
+function update(dt) {
+  time -= dt;
+  clock += dt;
+  energy = Math.min(100,energy+dt*12);
+  if(time<=0){finish(false,'Lockdown reached');return;}
+  // Keep a restored wall passable until the player is entirely clear of it.
+  for(const o of objects){
+    if(o.kind==='wall' && o.until>0 && o.until<=clock && rectDistance(player,o)<PLAYER_RADIUS+1) o.until=clock+dt;
+  }
+  let dx=0,dy=0;
+  for(const key of [...keys,...pointers.values()]){
+    dx+=movement[key][0]; dy+=movement[key][1];
+  }
+  if(dx || dy){destination=null;route=[];}
+  let step=SPEED*dt;
+  if(destination){
+    if(clock>=repath){route=plan(destination);repath=clock+.45;}
+    while(route.length && distance(player,route[0])<.1) route.shift();
+    if(!route.length) destination=null;
+    else {
+      dx=route[0].x-player.x; dy=route[0].y-player.y;
+      step=Math.min(step,Math.hypot(dx,dy));
+    }
+  }
+  if(dx || dy){
+    const length=Math.hypot(dx,dy);
+    facing=Math.atan2(dy,dx);
+    move(dx/length*step,dy/length*step);
+  }
+  if(!hasCrystal && distance(player,crystal)<25){
+    hasCrystal=true;
+    time=Math.max(time,45);
+    burst(crystal,'#d5a0ff',38);
+    say('Crystal secured. Green exit unlocked!',5);
+    tone([330,495,660,880]);
+  }
+  if(distance(player,exit)<23 && hasCrystal){finish(true);return;}
+  for(const drone of drones){
+    if(active(drone)) continue;
+    const goal=drone.path[drone.step], remaining=distance(drone,goal);
+    const speed=mission.speed*(hasCrystal?1.12:1);
+    if(remaining<=speed*dt){
+      Object.assign(drone,goal);
+      drone.step=(drone.step+1)%drone.path.length;
+    }else{
+      drone.x+=(goal.x-drone.x)/remaining*speed*dt;
+      drone.y+=(goal.y-drone.y)/remaining*speed*dt;
+    }
+    if(distance(player,drone)<PLAYER_RADIUS+11) hit('Drone contact');
+  }
+  for(const o of objects) {
+    if(o.kind==='laser' && !active(o) && Math.abs(player.x-o.x)<SIZE/2+8 && Math.abs(player.y-o.y)<14) hit('Laser contact');
+  }
+  if(health===0){finish(false,'Suit integrity lost');return;}
+  if(clock>=noticeEnd) say(hasCrystal?'Head to the green exit.':mission.brief,60);
+}
+function hit(reason) {
+  if(clock<invincible || health===0) return;
+  health--;
+  invincible=clock+1.65;
+  burst(player,'#ff6e91',22);
+  say(reason+' · 1 health lost');
+  tone([185,100]);
+}
+function finish(win,reason) {
+  state=win?'won':'lost';
+  keys.clear(); pointers.clear();
+  hud();
+  if(!win){
+    const failedMission = number;
+    panel('MISSION FAILED',reason,'Retry this mission with full health, energy and time.','Retry '+mission.name,()=>load(failedMission,true));
+    tone([220,165,110]);
+    return;
+  }
+  burst(exit,'#84ff9a',42);
+  const next = number+1;
+  const nextMission = missionAt(next);
+  saveMission(next);
+  advanceAt = clock+2.5;
+  panel('EXTRACTION CONFIRMED','Crystal extracted.',
+    Math.ceil(time)+' seconds left · '+health+'/'+mission.health+' health remaining.',
+    'Continue to '+nextMission.name,()=>load(next,true));
+  say('Crystal secured. Entering '+nextMission.name+' shortly.');
+  tone([392,523,659,784]);
+}
+function shape(points, fill, stroke, width=1) {
+  ctx.beginPath();
+  points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+  ctx.closePath();
+  if(fill){ctx.fillStyle=fill;ctx.fill();}
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}
+}
+function ring(x,y,r,color,width=1){
+  ctx.strokeStyle=color;ctx.lineWidth=width;
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();
+}
+function label(text,x,y,color,size=11){
+  ctx.fillStyle=color;ctx.font='bold '+size+'px Consolas, monospace';
+  ctx.textAlign='center';ctx.fillText(text,x,y);
+}
+function trace(points,color,width=1){
+  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();
+  points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+  ctx.stroke();
+}
+function render(visualTime){
+  ctx.fillStyle='#0a1220';ctx.fillRect(0,0,864,528);
+  for(let y=0;y<11;y++) for(let x=0;x<18;x++){
+    const tile=tiles[y][x], left=x*SIZE, top=y*SIZE, p=center(x,y);
+    ctx.fillStyle=(x+y)%2 ? '#101d30' : '#122035';
+    ctx.fillRect(left,top,47,47);
+    ctx.fillStyle='#253650';ctx.fillRect(left+3,top+3,2,2);ctx.fillRect(left+43,top+43,2,2);
+    if(tile==='#'){
+      ctx.fillStyle='#1a2940';ctx.fillRect(left+1,top+1,46,46);
+      ctx.fillStyle='#223650';ctx.fillRect(left+4,top+4,40,32);
+      trace([[left+4,top+35],[left+4,top+4],[left+44,top+4]],'#3b5570',2);
+      trace([[left+4,top+39],[left+44,top+39]],'#0a1423',3);
+      if((x+3*y)%4===0){ctx.fillStyle='#427e8b';ctx.fillRect(left+18,top+16,13,2);}
+    }
+    if(tile.kind==='wall'){
+      const ghost=active(tile);
+      ctx.fillStyle=ghost?'#123741':'#153653';ctx.fillRect(left+2,top+2,44,44);
+      ctx.strokeStyle=ghost?'#65f9ed':'#45c3f4';ctx.strokeRect(left+4,top+4,40,40);
+      for(let i=0;i<3;i++){
+        ctx.fillStyle=ghost?'#285d64':'#326786';ctx.fillRect(left+8,top+9+i*10,32,5);
+      }
+      label(ghost?Math.ceil(tile.until-clock)+'s':'ϟ',p.x,p.y+5,ghost?'#a1fff5':'#b0e9ff',15);
+    }
+    if(tile.kind==='laser'){
+      const safe=active(tile);
+      ctx.fillStyle=safe?'#14352e':'#311e37';ctx.fillRect(left+1,top+1,46,46);
+      const color=safe?'#84ff9a':'#ff527e';
+      ctx.shadowBlur=12;ctx.shadowColor=color;
+      trace([[left+5,p.y],[left+43,p.y]],color,safe?2:4);
+      ctx.shadowBlur=0;
+      ctx.fillStyle=color;ctx.fillRect(left+4,p.y-7,5,14);ctx.fillRect(left+39,p.y-7,5,14);
+      if(safe) label(Math.ceil(tile.until-clock)+'s',p.x,p.y+16,color);
+    }
+  }
+  if(mission.guide){
+    const points=(hasCrystal?mission.guide.slice(-2):mission.guide.slice(0,-1)).map(([x,y])=>center(x,y));
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1], b=points[i], length=distance(a,b), angle=Math.atan2(b.y-a.y,b.x-a.x);
+      for(let offset=25;offset<length-13;offset+=39){
+        ctx.save();ctx.translate(a.x+Math.cos(angle)*offset,a.y+Math.sin(angle)*offset);ctx.rotate(angle);
+        trace([[-5,-4],[0,0],[-5,4]],hasCrystal?'#579878':'#65729e',2);ctx.restore();
+      }
+    }
+  }
+  const exitColor=hasCrystal?'#84ff9a':'#619c78';
+  ctx.fillStyle=hasCrystal?'#17463a':'#17332e';ctx.fillRect(exit.x-20,exit.y-20,40,40);
+  ctx.shadowColor=exitColor;ctx.shadowBlur=hasCrystal?18:0;
+  ctx.strokeStyle=exitColor;ctx.lineWidth=2;ctx.strokeRect(exit.x-19,exit.y-19,38,38);
+  ctx.shadowBlur=0;
+  label(hasCrystal?'EXIT':'LOCK',exit.x,exit.y+4,exitColor,13);
+  if(!hasCrystal){
+    const y=crystal.y+Math.sin(visualTime*3)*3;
+    ring(crystal.x,crystal.y,23+Math.sin(visualTime*4)*2,'#744ca7',2);
+    ctx.shadowColor='#ba6fff';ctx.shadowBlur=23;
+    shape([[crystal.x,y-17],[crystal.x+13,y-2],[crystal.x,y+15],[crystal.x-13,y-2]],'#ae68ff','#f1cbff',2);
+    ctx.shadowBlur=0;
+    shape([[crystal.x,y-17],[crystal.x,y+15],[crystal.x-13,y-2]],'#d395ff');
+    label('CRYSTAL',crystal.x,crystal.y-30,'#e0b3ff',13);
+  }
+  if(route.length){
+    ctx.setLineDash([4,6]);trace([[player.x,player.y],...route.map(p=>[p.x,p.y])],'#59cdc1',2);ctx.setLineDash([]);
+    const goal=route.at(-1);ring(goal.x,goal.y,9,'#65f9ed',2);
+  }
+  for(const drone of drones){
+    const safe=active(drone), color=safe?'#65f9ed':'#ff658b';
+    const {x,y}=drone;
+    ring(x,y,19,safe?'#356570':'#673047');
+    ctx.shadowColor=color;ctx.shadowBlur=14;
+    shape([[x-14,y],[x-8,y-10],[x+8,y-10],[x+14,y],[x+8,y+10],[x-8,y+10]],safe?'#1a5560':'#63283e',color,2);
+    ctx.shadowBlur=0;
+    ctx.fillStyle=color;ctx.fillRect(x-5,y-2,10,4);
+    if(safe) label(Math.ceil(drone.until-clock)+'s',x,y-23,color);
+  }
+  for(const effect of pulseEffects){
+    const progress=(clock-effect.born)/.47;
+    if(progress>=1)continue;
+    ctx.globalAlpha=1-progress;ring(effect.x,effect.y,9+RANGE*progress,'#65f9ed',3);ctx.globalAlpha=1;
+  }
+  ctx.save();ctx.translate(player.x,player.y);
+  if(clock<invincible && Math.floor(clock*13)%2===0)ctx.globalAlpha=.42;
+  ctx.shadowBlur=17;ctx.shadowColor='#65f9ed';
+  if(hasCrystal) ring(0,0,17,'#cd8aff',2);
+  ctx.rotate(facing);
+  shape([[14,0],[-8,-10],[-5,0],[-8,10]],'#a1fff5','#65f9ed',2);
+  ctx.restore();
+  for(const p of particles){
+    const t=clock-p.born;
+    if(t>=.65) continue;
+    ctx.globalAlpha=1-t/.65;ctx.fillStyle=p.color;ctx.fillRect(p.x+p.vx*t,p.y+p.vy*t,3,3);
+  }
+  ctx.globalAlpha=1;
+}
+const normalize = key => key.length===1?key.toLowerCase():key;
+window.addEventListener('keydown',event=>{
+  const key=normalize(event.key);
+  if(event.ctrlKey || event.metaKey || event.altKey) return;
+  if(key==='r' && !event.repeat){event.preventDefault();load(number,true);return;}
+  if(state!=='playing') return;
+  if(movement[key]){event.preventDefault();keys.add(key);}
+  if((key===' ' && !event.target.closest('button')) || key==='e'){
+    event.preventDefault();
+    if(!event.repeat)glitch();
+  }
+});
+window.addEventListener('keyup',event=>keys.delete(normalize(event.key)));
+function clearMovement(){keys.clear();pointers.clear();}
+window.addEventListener('blur',clearMovement);
+document.addEventListener('visibilitychange',clearMovement);
+for(const button of document.querySelectorAll('[data-move]')){
+  button.addEventListener('pointerdown',event=>{
+    event.preventDefault();
+    if(state!=='playing') return;
+    button.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId,button.dataset.move);
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture']){
+    button.addEventListener(type,event=>pointers.delete(event.pointerId));
+  }
+}
+ui.pulse.addEventListener('click',glitch);
+ui.game.addEventListener('pointerdown',chooseTarget);
+ui.restart.addEventListener('click',()=>{load(number,true);ui.restart.blur();});
+ui.action.addEventListener('click',()=>nextAction());
+ui.sound.addEventListener('click',async()=>{
+  if(sound){sound=false;}
+  else{
+    const AudioContext=window.AudioContext || window.webkitAudioContext;
+    if(!AudioContext){say('Audio unavailable on this browser.');return;}
+    try{
+      audio ??= new AudioContext();
+      await audio.resume();
+      sound=true;tone([440,660]);
+    }catch{say('Audio could not be enabled.');}
+  }
+  ui.sound.textContent=sound?'Sound on':'Sound off';
+  ui.sound.setAttribute('aria-pressed',String(sound));
+  ui.sound.blur();
+});
+let lastFrame;
+function frame(now){
+  const dt=Math.min(.05,Math.max(0,(now-(lastFrame??now))/1000));
+  lastFrame=now;
+  if(state==='playing' && !document.hidden) {
+    update(dt);
+    hud();
+  }else if(!document.hidden && (state==='won' || state==='lost')){
+    clock+=dt;
+    if(state==='won' && clock>=advanceAt) nextAction();
+  }
+  particles=particles.filter(p=>clock-p.born<.65);
+  pulseEffects=pulseEffects.filter(p=>clock-p.born<.47);
+  render(now/1000);
+  requestAnimationFrame(frame);
+}
+const resumeLevel = savedMission();
+load(resumeLevel);
+if(resumeLevel > 0) {
+  panel('SAVED PROGRESS','Continue Game',
+    'Resume at level '+(resumeLevel+1)+': '+mission.name+'. Your progress is saved on this device.',
+    'Continue Game',()=>load(resumeLevel,true));
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
